@@ -1,0 +1,51 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Realtime Ecomm Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+</head>
+<body>
+  <h2>Top Products (Real-time)</h2>
+  <canvas id="chart" width="800" height="400"></canvas>
+  <h3>Recent Events</h3>
+  <pre id="events"></pre>
+<script>
+const ctx = document.getElementById('chart').getContext('2d');
+let chart;
+async function fetchTop(){
+  const res = await fetch('/api/top-products');
+  const data = await res.json();
+  const labels = data.map(x=>x.product_id);
+  const counts = data.map(x=>x.count);
+  if(!chart){
+    chart = new Chart(ctx, {type:'bar', data:{labels, datasets:[{label:'counts', data:counts}]}, options:{}});
+  } else {
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = counts;
+    chart.update();
+  }
+}
+async function fetchEvents(){
+  const res = await fetch('/api/raw-events');
+  const data = await res.json();
+  document.getElementById('events').innerText = JSON.stringify(data.slice(0,20), null, 2);
+}
+fetchTop(); fetchEvents();
+const socket = io();
+socket.on('aggregates', msg=>{
+  const labels = msg.top_products.map(x=>x.product_id);
+  const counts = msg.top_products.map(x=>x.count);
+  if(!chart){
+    chart = new Chart(ctx, {type:'bar', data:{labels, datasets:[{label:'counts', data:counts}]}, options:{}});
+  } else {
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = counts;
+    chart.update();
+  }
+  fetchEvents();
+});
+</script>
+</body>
+</html>
